@@ -10,54 +10,91 @@ CFLAGS+= -fno-pic #不需要位置无关的代码
 CFLAGS+= -fno-pie #不需要位置无关的可执行程序
 CFLAGS+= -nostdlib #不需要标准库
 CFLAGS+= -fno-stack-protector #不需要栈保护
+CFLAGS+= -I os/include #自己的头文件目录
 CFLAGS:=$(strip ${CFLAGS})
 
-DEBUG:=-g
+DEBUG:= -g
 
-all: ${BUILD}/boot/boot.o ${BUILD}/boot/setup.o ${BUILD}/system.bin
-	$(shell rm -rf ${BUILD}/$(HD_IMG_NAME))
+# ---- 源文件清单 ----
+# 引导扇区和 setup 是"扁平二进制"(nasm 默认格式),要单独处理
+BOOT_OBJS:= ${BUILD}/boot/boot.o ${BUILD}/boot/setup.o
+
+# 内核:编译成 ELF 目标文件
+C_SRCS:= $(wildcard os/init/*.c) $(wildcard os/kernel/*.c) $(wildcard os/kernel/chr_drv/*.c) $(wildcard os/lib/*.c)
+ASM_SRCS:= $(wildcard os/kernel/asm/*.asm) $(wildcard os/init/*.asm)
+# head.o 必须排第一:引导代码按 0x1200 跳转,_start 必须在 0x1200
+KERNEL_OBJS:= ${BUILD}/boot/head.o $(patsubst os/%.c,${BUILD}/%.o,${C_SRCS}) $(patsubst os/%.asm,${BUILD}/%.o,${ASM_SRCS})
+
+all: ${BUILD}/$(HD_IMG_NAME)
+
+${BUILD}/$(HD_IMG_NAME): ${BUILD}/system.bin ${BOOT_OBJS}
+	rm -rf ${BUILD}/$(HD_IMG_NAME)
 	bximage -q -hd=16 -func=create -sectsize=512 -imgmode=flat ${BUILD}/$(HD_IMG_NAME)
 	dd if=${BUILD}/boot/boot.o of=${BUILD}/$(HD_IMG_NAME) bs=512 seek=0 count=1 conv=notrunc
 	dd if=${BUILD}/boot/setup.o of=${BUILD}/$(HD_IMG_NAME) bs=512 seek=1 count=2 conv=notrunc
-	dd if=${BUILD}/system.bin of=${BUILD}/${HD_IMG_NAME} bs=512 seek=3 count=60 conv=notrunc
+	dd if=${BUILD}/system.bin of=${BUILD}/$(HD_IMG_NAME) bs=512 seek=3 count=60 conv=notrunc
 
 ${BUILD}/system.bin: ${BUILD}/kernel.bin
 	objcopy -O binary ${BUILD}/kernel.bin ${BUILD}/system.bin
 	nm ${BUILD}/kernel.bin | sort > ${BUILD}/system.map
 
-${BUILD}/kernel.bin: ${BUILD}/boot/head.o ${BUILD}/init/main.o
+${BUILD}/kernel.bin: ${KERNEL_OBJS}
 	ld -m elf_i386 $^ -o $@ -Ttext 0x1200
 
-${BUILD}/init/main.o: os/init/main.c
-	$(shell mkdir -p ${BUILD}/init)
-	gcc ${CFLAGS} ${DEBUG} -c $< -o $@
+# C 文件:build/<原路径>.o  <-  <原路径>.c
+${BUILD}/%.o: os/%.c
+	@mkdir -p $(dir $@)
+	gcc ${CFLAGS} ${DEBUG} -MMD -MP -c $< -o $@
 
-${BUILD}/boot/head.o: os/boot/head.asm
+# 内核里的汇编(ELF 格式)
+${BUILD}/%.o: os/%.asm
+	@mkdir -p $(dir $@)
 	nasm -f elf32 -g $< -o $@
 
-${BUILD}/boot/%.o: os/boot/%.asm
-	$(shell mkdir -p ${BUILD}/boot)
+# 引导扇区和 setup(扁平二进制格式)
+${BUILD}/boot/boot.o: os/boot/boot.asm
+	@mkdir -p $(dir $@)
+	nasm $< -o $@
+
+${BUILD}/boot/setup.o: os/boot/setup.asm
+	@mkdir -p $(dir $@)
 	nasm $< -o $@
 
 clean:
-	$(shell rm -rf ${BUILD})
+	rm -rf ${BUILD}
 
 bochs: all
 	bochs -q -f bochsrc
 
-qemug: all  
+qemug: all
+	qemu-system-i386 \
+	-m 32M \
+	-boot b \
+	-hda ${BUILD}/$(HD_IMG_NAME) -display none -S -s
+
+# 另开一个终端:gdb build/kernel.bin 然后 target remote :1234
+gdb: ${BUILD}/kernel.bin
+	gdb ${BUILD}/kernel.bin
+
+# 带 monitor socket 的 QEMU,配合 tools/qmon.py 看内核运行时状态
+qmon: all
 	qemu-system-x86_64 \
 	-m 32M \
-	-boot d \
-	-hda ${BUILD}/$(HD_IMG_NAME) -S -s
+	-boot b \
+	-hda ${BUILD}/$(HD_IMG_NAME) \
+	-display none \
+	-monitor unix:/tmp/qmon.sock,server,nowait
 
 qemu: all
 	qemu-system-x86_64 \
 	-m 32M \
-	-boot d \
+	-boot b \
 	-hda ${BUILD}/$(HD_IMG_NAME)
 
 vmdk: ${BUILD}/master.vmdk
 
 ${BUILD}/master.vmdk: ${BUILD}/$(HD_IMG_NAME)
 	qemu-img convert -O vmdk $< $@
+
+# 自动生成的依赖文件(改了头文件会自动重编)
+-include $(KERNEL_OBJS:.o=.d)

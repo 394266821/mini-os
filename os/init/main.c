@@ -1,28 +1,18 @@
-extern char my_var;
-char my_var1 = 'G';
+#include "../include/linux/tty.h"
+#include "../include/linux/kernel.h"
+#include "../include/asm/io.h"
 
 void kernel_main(void){
-    char* video = (char*)0xb8000;
-    *video = 'G';
-}
-
-void kernel_test(void){
-    char* video = (char*)0xb8000;
-    *video = 'A';
-}
-
-void kernel_test_char(char c){
-    char* video = (char*)0xb8000;
-    *video = c;
-}
-
-void kernel_test_my_var(){
-    char* video = (char*)0xb8000;
-    *video = my_var;
-}
-
-void kernel_change_var(){
-    char* video = (char*)0xb8000;
-    asm volatile("call change_char_to_Z");
-    *video = my_var;
+    console_init();
+    char* s = "ziya";
+    printk("name: %s\n", s);
+    ushort pos = 150;
+    uchar cursor_position_high = pos >> 8;
+    uchar cursor_position_low = pos & 0xff;
+    out_byte(0x3D4, 0xE);
+    out_byte(0x3D5, cursor_position_high);
+    out_byte(0x3D4, 0xF);
+    out_byte(0x3D5, cursor_position_low);
+    
+    while(true);
 }

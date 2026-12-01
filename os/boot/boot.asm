@@ -12,12 +12,8 @@ boot_start:
     mov ax, 3
     int 0x10
 
-    mov edi, BOOT_MAIN_ADDR
     mov ecx, 1    ; 从硬盘哪个扇区开始读
     mov bl, 2     ; 读取的扇区数量
-    
-    mov si, jmp_to_setup
-    call print
 
     call read_hd
 
@@ -59,21 +55,27 @@ read_hd:
     mov al, 0x20
     out dx, al
 
+    mov bl, 2
+    mov edi, BOOT_MAIN_ADDR
+
 .read_check:
     mov dx, 0x1f7
     in al, dx
     and al, 0b1000_1000
     cmp al, 0b0000_1000
     jnz .read_check
-    mov ecx, 256
-    imul ecx, 2
+    mov dx, 0x1f0
+    mov cx, 256
 
 .read_data:
-    mov dx, 0x1f0
     in ax, dx
     mov [edi], ax
     add edi, 2
     loop .read_data
+    dec bl
+    jnz .read_check
+    mov si, jmp_to_setup
+    call print
     jmp BOOT_MAIN_ADDR
 
 ; void print(reg si)

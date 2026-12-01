@@ -1,12 +1,36 @@
+00000528 N 
+00000528 N 
+00000809 N 
+00000809 N 
+0000086d N 
+0000086d N 
 00001200 T _start
-0000122e T change_char_to_Z
-00001235 T kernel_main
-0000124b T kernel_test
-00001261 T kernel_test_char
-00001280 T kernel_test_my_var
-0000129c T kernel_change_var
-00003000 D my_var
-00003001 D my_var1
-00003002 D __bss_start
-00003002 D _edata
-00003004 D _end
+00001207 T kernel_main
+00001295 T printk
+000012db t skip_atoi
+00001334 t number
+0000152e T vsprintf
+000019ca t set_screen
+00001a38 t set_cursor
+00001aa6 T console_clear
+00001b02 t scroll_up
+00001bad t command_lf
+00001be5 t command_cr
+00001c09 t command_bs
+00001c3c t command_del
+00001c4c T console_write
+00001d87 T console_init
+00001d95 T memcpy
+00001dd2 T strlen
+00001e00 T in_byte
+00001e0b T out_byte
+00001e17 T in_word
+00001e23 T out_word
+00003000 B __bss_start
+00003000 B _edata
+00003000 b buf
+00003400 b screen
+00003404 b pos
+00003408 b x
+0000340c b y
+00003410 B _end
