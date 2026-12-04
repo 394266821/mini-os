@@ -22,17 +22,36 @@ BOOT_OBJS:= ${BUILD}/boot/boot.o ${BUILD}/boot/setup.o
 # 内核:编译成 ELF 目标文件
 C_SRCS:= $(wildcard os/init/*.c) $(wildcard os/kernel/*.c) $(wildcard os/kernel/chr_drv/*.c) $(wildcard os/lib/*.c)
 ASM_SRCS:= $(wildcard os/kernel/asm/*.asm) $(wildcard os/init/*.asm)
+C64_SRCS:= $(wildcard x64os/init/*.c)
+# ASM64_SRCS = $(wildcard x64os/kernel/asm/*.asm) $(wildcard x64os/init/*.asm)
 # head.o 必须排第一:引导代码按 0x1200 跳转,_start 必须在 0x1200
 KERNEL_OBJS:= ${BUILD}/boot/head.o $(patsubst os/%.c,${BUILD}/%.o,${C_SRCS}) $(patsubst os/%.asm,${BUILD}/%.o,${ASM_SRCS})
+KERNEL64_OBJS:= ${BUILD}/kernel64/boot/head.o $(patsubst x64os/%.c,${BUILD}/kernel64/%.o,${C64_SRCS})
 
 all: ${BUILD}/$(HD_IMG_NAME)
 
-${BUILD}/$(HD_IMG_NAME): ${BUILD}/system.bin ${BOOT_OBJS}
+${BUILD}/$(HD_IMG_NAME): ${BUILD}/system.bin ${BOOT_OBJS} ${BUILD}/kernel64/system.bin
 	rm -rf ${BUILD}/$(HD_IMG_NAME)
 	bximage -q -hd=16 -func=create -sectsize=512 -imgmode=flat ${BUILD}/$(HD_IMG_NAME)
 	dd if=${BUILD}/boot/boot.o of=${BUILD}/$(HD_IMG_NAME) bs=512 seek=0 count=1 conv=notrunc
 	dd if=${BUILD}/boot/setup.o of=${BUILD}/$(HD_IMG_NAME) bs=512 seek=1 count=2 conv=notrunc
-	dd if=${BUILD}/system.bin of=${BUILD}/$(HD_IMG_NAME) bs=512 seek=3 count=60 conv=notrunc
+	dd if=${BUILD}/system.bin of=${BUILD}/$(HD_IMG_NAME) bs=512 seek=3 count=30 conv=notrunc
+	dd if=${BUILD}/kernel64/system.bin of=${BUILD}/$(HD_IMG_NAME) bs=512 seek=41 count=5000 conv=notrunc
+
+${BUILD}/kernel64/system.bin: ${BUILD}/kernel64/kernel.bin
+	objcopy -O binary $< $@
+	nm $< | sort > ${BUILD}/kernel64/system.map
+
+${BUILD}/kernel64/kernel.bin: ${KERNEL64_OBJS}
+	ld -b elf64-x86-64 $^ -o $@ -Ttext 0x100000
+
+${BUILD}/kernel64/%.o: x64os/%.c
+	@mkdir -p $(dir $@)
+	gcc ${CFLAGS64} ${DEBUG} -c $< -o $@
+
+${BUILD}/kernel64/%.o: x64os/%.asm
+	@mkdir -p $(dir $@)
+	nasm -f elf64 -g $< -o $@
 
 ${BUILD}/system.bin: ${BUILD}/kernel.bin
 	objcopy -O binary ${BUILD}/kernel.bin ${BUILD}/system.bin
@@ -54,11 +73,11 @@ ${BUILD}/%.o: os/%.asm
 # 引导扇区和 setup(扁平二进制格式)
 ${BUILD}/boot/boot.o: os/boot/boot.asm
 	@mkdir -p $(dir $@)
-	nasm $< -o $@
+	nasm -g $< -o $@
 
 ${BUILD}/boot/setup.o: os/boot/setup.asm
 	@mkdir -p $(dir $@)
-	nasm $< -o $@
+	nasm -g -i os/boot/include $< -o $@
 
 clean:
 	rm -rf ${BUILD}
@@ -67,10 +86,10 @@ bochs: all
 	bochs -q -f bochsrc
 
 qemug: all
-	qemu-system-i386 \
+	qemu-system-x86_64 \
 	-m 32M \
 	-boot b \
-	-hda ${BUILD}/$(HD_IMG_NAME) -display none -S -s
+	-hda ${BUILD}/$(HD_IMG_NAME) -S -s
 
 # 另开一个终端:gdb build/kernel.bin 然后 target remote :1234
 gdb: ${BUILD}/kernel.bin

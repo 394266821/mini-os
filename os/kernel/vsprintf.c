@@ -27,7 +27,11 @@ int __res = (n) % (base); \
 (n) = (n) / (base); \
 __res; })
 
-static char* number(char* str, int num, int base, int size, int precision, int type){
+// num 用 unsigned long:%x/%X/%u/%o 传进来的值最高位可能是 1,
+// 如果用 int 接,num 就是负数,num % base 也是负数,
+// digits[负数] 会读到字符串前面的内存,打印出空格/乱码。
+// 只有 %d/%i 才按有符号数处理(靠 SIGN 标志区分)。
+static char* number(char* str, unsigned long num, int base, int size, int precision, int type){
     char c, sign, tmp[36];
     const char* digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     int i;
@@ -36,9 +40,9 @@ static char* number(char* str, int num, int base, int size, int precision, int t
     if (base<2 || base>36)
         return 0;
     c = (type & ZEROPAD) ? '0': ' ';
-    if (type&SIGN && num < 0){
+    if (type&SIGN && (long)num < 0){
         sign = '-';
-        num = -num;
+        num = -(long)num;      // 取绝对值(转回无符号后就是正数)
     } else{
         sign=(type&PLUS) ? '+':((type&SPACE) ? ' ': 0);
     }
@@ -58,7 +62,7 @@ static char* number(char* str, int num, int base, int size, int precision, int t
         tmp[i++] = '0';
     }else{
         while(num != 0){
-            tmp[i++] = digits[num % base];
+            tmp[i++] = digits[num % base];   // num 是无符号,下标必在 [0, base)
             num /= base;
         }
     }
@@ -67,8 +71,8 @@ static char* number(char* str, int num, int base, int size, int precision, int t
     size -= i;
     if(size < 0) size = 0;
 
-    // 左边补空格(不是 ZEROPAD 也不是 LEFT 时才补)
-    if(!(type&(ZEROPAD + LEFT))){
+    // 宽度不够时补齐:c 为 '0'(ZEROPAD)或 ' ';LEFT 留到最后补在右边
+    if(!(type&LEFT)){
         while(size--) *str++ = c;
     }
     if(sign) *str++ = sign;

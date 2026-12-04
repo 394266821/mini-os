@@ -5,5 +5,6 @@
 
 void* memcpy(void* dest, const void* src, unsigned int n);
 size_t strlen(const char* s);
+void* memset(void* dest, const char c, unsigned int n);
 
 #endif

@@ -1,3 +1,4 @@
+%include "common.ziya"
 [ORG 0x500]  
 
 [SECTION .data]
@@ -116,9 +117,31 @@ protected_mode:
 
     mov edi, KERNEL_ADDR
     mov ecx, 3
-    mov bl, 60
+    mov bl, 30
      
     call read_hd
+
+.load_x64_kernel:
+    xor esi, esi
+.loop_load_x64_kernel:
+    mov eax, 0x20000
+    mul esi
+    lea edi, [X64_KERNEL_ADDR_BASE + eax]
+
+    mov eax, 256
+    mul esi
+    lea ecx, [eax + X64_KERNEL_SECTOR_START]
+
+    mov bl, 0
+
+    push esi
+    call read_hd
+    pop esi
+    inc esi
+    cmp esi, X64_KERNEL_CONTAIN_SECTORS
+    jne .loop_load_x64_kernel
+
+    jmp CODE_SELECTOR:KERNEL_ADDR
 
 
 read_hd:
@@ -149,8 +172,6 @@ read_hd:
     mov al, 0x20
     out dx, al
 
-    mov bl, 60
-
 .read_check:
     mov dx, 0x1f7
     in al, dx
@@ -167,7 +188,7 @@ read_hd:
     loop .read_data
     dec bl
     jnz .read_check
-    jmp KERNEL_ADDR
+    ret
 
 prepare_enter_protected_mode_msg: 
     db 'Enter Protected Mode...', 10, 13, 0

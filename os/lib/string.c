@@ -15,3 +15,9 @@ size_t strlen(const char* s){
     while (*p) p++;
     return p - s;
 }
+
+void* memset(void* dest, const char c, unsigned int n){
+    char* d = (char*) dest;
+    while(n--)*d++ = c;
+    return dest;
+}
