@@ -53,14 +53,14 @@ void console_clear(){
     set_cursor();
     set_screen();
     u16* ptr = (u16*)MEM_BASE;
-    while(ptr < MEM_END){
+    while(ptr < (u16*)MEM_END){
         *ptr++ = 0x0720;
     }
 }
 
 static void scroll_up(){
     if (screen + SCR_SIZE + ROW_SIZE < MEM_END){
-        u32* ptr = (u32*)(screen + SCR_SIZE);
+        u16* ptr = (u16*)(screen + SCR_SIZE);
         for (size_t i = 0; i < WIDTH; i++){
             *ptr++ = 0x0720;
         }
@@ -102,7 +102,6 @@ static void command_del(){
 
 void console_write(char *buf, u32 count){
     char ch;
-    char* ptr = (char*)pos;
     while (count--){
         ch = *buf++;
         switch (ch){
@@ -136,10 +135,10 @@ void console_write(char *buf, u32 count){
                     pos -= ROW_SIZE;
                     command_lf();
                 }
-                *ptr = ch;
-                ptr++;
-                *ptr = 0x07;
-                ptr++;
+                // 直接通过 pos 写:不能提前把 pos 快照到 ptr,
+                // 否则遇到 \n \r 这类会改变 pos 的控制字符后,ptr 和 pos 就分家了
+                *(char*)pos = ch;
+                *(char*)(pos + 1) = 0x07;
                 pos += 2;
                 x++;
                 break;

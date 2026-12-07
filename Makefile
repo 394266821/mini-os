@@ -15,6 +15,18 @@ CFLAGS:=$(strip ${CFLAGS})
 
 DEBUG:= -g
 
+CFLAGS64:= -m64 #32位程序
+CFLAGS64+= -masm=intel
+CFLAGS64+= -fno-builtin #不需要 gcc 内置函数
+CFLAGS64+= -nostdinc #不需要标准头文件
+CFLAGS64+= -fno-pic #不需要位置无关的代码
+CFLAGS64+= -fno-pie #不需要位置无关的可执行程序
+CFLAGS64+= -nostdlib #不需要标准库
+CFLAGS64+= -fno-stack-protector #不需要栈保护
+CFLAGS64+= -I os/include #自己的头文件目录
+CFLAGS64:=$(strip ${CFLAGS64})
+
+
 # ---- 源文件清单 ----
 # 引导扇区和 setup 是"扁平二进制"(nasm 默认格式),要单独处理
 BOOT_OBJS:= ${BUILD}/boot/boot.o ${BUILD}/boot/setup.o
@@ -22,11 +34,11 @@ BOOT_OBJS:= ${BUILD}/boot/boot.o ${BUILD}/boot/setup.o
 # 内核:编译成 ELF 目标文件
 C_SRCS:= $(wildcard os/init/*.c) $(wildcard os/kernel/*.c) $(wildcard os/kernel/chr_drv/*.c) $(wildcard os/lib/*.c)
 ASM_SRCS:= $(wildcard os/kernel/asm/*.asm) $(wildcard os/init/*.asm)
-C64_SRCS:= $(wildcard x64os/init/*.c)
-# ASM64_SRCS = $(wildcard x64os/kernel/asm/*.asm) $(wildcard x64os/init/*.asm)
+C64_SRCS:= $(wildcard x64os/init/*.c) $(wildcard x64os/kernel/*.c) $(wildcard x64os/kernel/chr_drv/*.c) $(wildcard x64os/lib/*.c)
+ASM64_SRCS = $(wildcard x64os/kernel/asm/*.asm) $(wildcard x64os/init/*.asm)
 # head.o 必须排第一:引导代码按 0x1200 跳转,_start 必须在 0x1200
 KERNEL_OBJS:= ${BUILD}/boot/head.o $(patsubst os/%.c,${BUILD}/%.o,${C_SRCS}) $(patsubst os/%.asm,${BUILD}/%.o,${ASM_SRCS})
-KERNEL64_OBJS:= ${BUILD}/kernel64/boot/head.o $(patsubst x64os/%.c,${BUILD}/kernel64/%.o,${C64_SRCS})
+KERNEL64_OBJS:= ${BUILD}/kernel64/boot/head.o $(patsubst x64os/%.c,${BUILD}/kernel64/%.o,${C64_SRCS}) $(patsubst x64os/%.asm,${BUILD}/kernel64/%.o,${ASM64_SRCS})
 
 all: ${BUILD}/$(HD_IMG_NAME)
 
