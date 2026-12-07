@@ -4,6 +4,11 @@
 [SECTION .data]
 KERNEL_ADDR equ 0x1200
 
+ARDS_BUFFER equ 0x7e02
+ARDS_TIMES dd 0
+ARDS_TIMES_BUFFER equ 0x7e00
+CHECK_BUFFER_OFFSET dd 0
+
 [SECTION .gdt]
 SEG_BASE equ 0
 SEG_LIMIT equ 0xfffff
@@ -49,6 +54,45 @@ setup_start:
     mov si, prepare_enter_protected_mode_msg
     call print
 
+memory_check:
+    xor ebx, ebx
+    mov di, ARDS_BUFFER
+
+.mm_loop:
+    mov eax, 0xe820
+    mov ecx, 20
+    mov edx, 0x534D4150
+    int 0x15
+
+    jc .memory_check_error
+    cmp eax, 0x534D4150
+    jne .memory_sign_error
+    add di, cx
+    inc dword [ARDS_TIMES]
+
+    cmp ebx, 0
+    jne .mm_loop
+
+    mov ax, [ARDS_TIMES]
+    mov [ARDS_TIMES_BUFFER], ax
+    mov [CHECK_BUFFER_OFFSET], di
+    jmp .memory_check_success
+
+.memory_sign_error:
+    mov si, memory_sign_error_msg
+    call print
+    jmp $
+
+.memory_check_success:
+    mov si, memory_check_success_msg
+    call print
+    jmp enter_protected_mode
+
+.memory_check_error:
+    mov si, memory_check_error_msg
+    call print
+    jmp $
+
 enter_protected_mode:
     cli
     
@@ -83,28 +127,6 @@ print:
     ret
 
 [BITS 32]
-VIDEO_RAM equ 0xb8000
-CHAR_ATTR equ 0x07
-print_32:
-    push edi
-    push eax
-    push edx
-    mov edi, VIDEO_RAM
-.print_loop:
-    mov al, [esi]
-    cmp al, 0
-    je .print_done
-    mov ah, CHAR_ATTR
-    mov [edi], ax
-    add edi, 2
-    inc esi
-    jmp .print_done
-.print_done:
-    pop edx
-    pop eax
-    pop edi
-    ret
-
 protected_mode:
     mov ax, DATA_SELECTOR
     mov ds, ax
@@ -192,3 +214,12 @@ read_hd:
 
 prepare_enter_protected_mode_msg: 
     db 'Enter Protected Mode...', 10, 13, 0
+
+memory_check_success_msg: 
+    db 'Memory Check Success...', 10, 13, 0
+
+memory_check_error_msg: 
+    db 'Memory Check Error...', 10, 13, 0
+
+memory_sign_error_msg: 
+    db 'Memory Signature Error...', 10, 13, 0
