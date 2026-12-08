@@ -2,7 +2,7 @@
 #include "../include/string.h"
 #include "../include/linux/kernel.h"
 
-#define PAGE_SIZE 1024
+#define PAGE_SIZE 1024 * 4
 
 void virtual_memory_init(){
     int*pdt = (int*)get_free_page();
