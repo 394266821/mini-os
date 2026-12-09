@@ -8,6 +8,8 @@
 #define FIRST_PDRT_ADDR 0x9000
 #define FIRST_PDT_ADDR 0xa000
 
+#define MAP_2M_PAGES 16
+
 extern void x64_cpu_check();
 
 static void prepare_4level_page_table(){
@@ -26,11 +28,10 @@ static void prepare_4level_page_table(){
 
     int* pdt_addr = (int*)FIRST_PDT_ADDR;
     memset(pdt_addr, 0, 4096);
-
-    *pdt_addr = 0 | 0x83;
-    *(pdt_addr + 1) = 0;
-    *(pdt_addr + 2) = 0x200000 | 0x83;
-    *(pdt_addr + 3) = 0;
+    for (int i=0; i < MAP_2M_PAGES; i++){
+        *pdt_addr++ = i * 0x200000 | 0x83;
+        *pdt_addr++ = 0;
+    }
     asm volatile("mov cr3, ebx"::"b"(four_level_head_table_addr));
 }
 
