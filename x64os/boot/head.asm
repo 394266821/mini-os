@@ -40,15 +40,45 @@ _start:
     out 0a1h, al
 
 ; 屏蔽所有中断，只接受时钟中断
-; 0位时钟 1位键盘
+; 0位时钟 1位键盘 2位接连INT 3位串行口2 4位串行口1 5位并行口2 6位软盘 7位并行口1
 .enable_8259a_main:
-    mov al, 11111101b
+    mov al, 11111011b
     out 21h, al
 
 ; 屏蔽从芯片所有中断响应
+; 0位实时钟 1位INT0AH 2、3、7位保留 4位 PS2鼠标 5位协处理器 6位硬盘 
 .disable_8259a_slave:
-    mov al, 11111111b
+    mov al, 11111101b
     out 0a1h, al
+
+.enable_rtc:
+    ; RTC寄存器B
+    mov al, 0x0b
+    ; 阻断NMI
+    or al, 0x80
+    out 0x70, al
+
+    ; 设置寄存器B，禁止周期性中断，开放更新结束后中断，BCD码，24小时制
+    ; 7:SET（更新周期禁止） 
+    ; 6:PIE（周期性中断允许）
+    ; 5:AIE（闹钟中断允许） 
+    ; 4:UIE（更新周期结束中断允许） 
+    ; 3:SQWE（方波输出允许） 
+    ; 2:DM（数据模式） 
+    ; 1:HF（时间格式） 
+    ; 0:DSLSWS（老软件的夏令营支持）
+    mov al, 0x52
+    out 0x71, al
+
+    ; 通过读，清零寄存器C，防止相关位被置位，导致对应的中断不再发生（非必须，稳妥写法）
+    mov al, 0x0c
+    out 0x70, al
+    in al, 0x71
+
+    ; 读8259从片的IMR寄存器，清除bit 0
+    in al, 0xa1
+    and al, 0xfe
+    out 0xa1, al
 
 .end_kernel64_main:
     call kernel64_main

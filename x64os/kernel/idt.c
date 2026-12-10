@@ -5,6 +5,7 @@ static idt_item_t idt_table[256] = {0};
 static idtr_data_t idtr_data;
 extern void clock_handler_entry();
 extern void keymap_handler_entry();
+extern void rtc_handler_entry();
 
 void general_interrupt_handler(){
     printk("error\n");
@@ -22,6 +23,7 @@ void idt_init(){
     }
     install_idt_item(0x20, (int64)clock_handler_entry, 0x18, 0, 0);
     install_idt_item(0x21, (int64)keymap_handler_entry, 0x18, 0, 0);
+    install_idt_item(0x28, (int64)rtc_handler_entry, 0x18, 0, 0);
     idtr_data.limit = sizeof(idt_table) - 1;
     idtr_data.base = (int64)&idt_table;
     asm volatile("lidt idtr_data;");
