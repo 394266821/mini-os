@@ -106,7 +106,6 @@ enter_protected_mode:
     or eax, 1
     mov cr0, eax
 
-
     jmp CODE_SELECTOR:protected_mode
 
 print:
